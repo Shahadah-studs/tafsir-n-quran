@@ -1,4 +1,4 @@
-const API_BASE = 'https://quran.com';
+const API_BASE = 'https://api.quran.com/api/v4';
 const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
 
 const surahSelect = document.getElementById('surah-select');

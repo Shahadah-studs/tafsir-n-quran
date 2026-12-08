@@ -17,6 +17,13 @@
     </div>
     <div class="controls">
       <select id="surah-select" aria-label="Select Surah"></select>
+      <select id="reciter-select" aria-label="Select Reciter">
+        <option value="Alafasy_128kbps">Mishary Rashid Alafasy</option>
+        <option value="Abdul_Basit_Murattal_192kbps">AbdulBaset AbdulSamad</option>
+        <option value="Abdurrahmaan_As-Sudais_192kbps">Abdur-Rahman as-Sudais</option>
+        <option value="Abu_Bakr_Ash-Shaatree_128kbps">Abu Bakr al-Shatri</option>
+        <option value="Hani_Rifai_192kbps">Hani ar-Rifai</option>
+      </select>
       <select id="tafsir-select" aria-label="Select Tafsir">
         <option value="169">Ibn Kathir (English - Abridged)</option>
         <option value="168">Ma'arif al-Qur'an (English)</option>
@@ -30,11 +37,22 @@
     <section id="surah-header" class="surah-banner">
       <h2 id="surah-title">Loading Surah...</h2>
       <p id="surah-meta"></p>
+      <div class="surah-actions">
+        <button id="play-surah-btn" class="primary-btn">▶ Play Full Surah</button>
+      </div>
     </section>
 
     <div id="loading" class="status">Fetching verses, audio, and tafsir from Quran.com...</div>
     <div id="verses-container" class="verses-list"></div>
   </main>
+
+  <div id="audio-player-bar" class="audio-bar hidden">
+    <div class="audio-info">
+      <span id="now-playing-label">Ready to play</span>
+    </div>
+    <audio id="quran-audio" controls></audio>
+    <button id="close-audio-btn" class="icon-btn" aria-label="Close player">✕</button>
+  </div>
 
   <footer class="footer">
     <p>Powered by the <a href="https://quran.com" target="_blank" rel="noopener">Quran.com API</a> • Built for LaunchGood BuildGood</p>

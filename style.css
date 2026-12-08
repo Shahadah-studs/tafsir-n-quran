@@ -1,3 +1,11 @@
+/* Authentic King Fahd Complex Uthmanic Hafs Mushaf Font */
+@font-face {
+  font-family: 'UthmanicHafs';
+  src: url('https://quran.foundation') format('woff2'),
+       url('https://qurancdn.com') format('woff2');
+  font-display: swap;
+}
+
 :root {
   --bg: #f8fafc;
   --card: #ffffff;
@@ -19,6 +27,7 @@ body {
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.6;
+  padding-bottom: 5rem;
 }
 
 .navbar {
@@ -50,7 +59,7 @@ body {
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 select {
@@ -58,7 +67,7 @@ select {
   border-radius: 0.5rem;
   border: 1px solid var(--border);
   background: var(--bg);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text);
   cursor: pointer;
 }
@@ -86,6 +95,22 @@ select {
 .surah-banner p {
   color: var(--muted);
   font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 0.55rem 1.15rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn:hover {
+  opacity: 0.92;
 }
 
 .status {
@@ -100,14 +125,19 @@ select {
   border-radius: 0.75rem;
   padding: 1.5rem;
   margin-bottom: 1.25rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.verse-card.playing {
+  border-color: var(--accent);
+  background-color: var(--accent-light);
 }
 
 .verse-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
 }
 
 .verse-badge {
@@ -119,44 +149,60 @@ select {
   border-radius: 999px;
 }
 
-.tafsir-btn {
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  padding: 0.4rem 0.85rem;
+.verse-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.action-btn {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.75rem;
   border-radius: 0.5rem;
   font-size: 0.85rem;
   font-weight: 500;
   cursor: pointer;
 }
 
+.action-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tafsir-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+}
+
 .tafsir-btn:hover {
+  color: #fff;
   opacity: 0.9;
 }
 
 .arabic-text {
-  font-family: 'Amiri Quran', serif;
-  font-size: 2rem;
-  line-height: 2.3;
+  font-family: 'UthmanicHafs', serif;
+  font-size: 2.35rem;
+  line-height: 2.4;
   text-align: right;
   direction: rtl;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
   color: #020617;
+  word-spacing: 0.15em;
 }
 
 .translation-text {
   font-size: 1rem;
   color: #334155;
-  margin-bottom: 0.5rem;
 }
 
 .tafsir-box {
   margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--border);
   font-size: 0.95rem;
   color: #1e293b;
   background: #f8fafc;
+  border: 1px solid var(--border);
   padding: 1rem;
   border-radius: 0.5rem;
 }
@@ -166,9 +212,52 @@ select {
 }
 
 .tafsir-box[dir="rtl"] {
-  font-family: 'Amiri Quran', serif;
-  font-size: 1.35rem;
-  line-height: 2;
+  font-family: 'UthmanicHafs', serif;
+  font-size: 1.5rem;
+  line-height: 2.2;
+}
+
+/* Sticky Bottom Audio Player */
+.audio-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+  z-index: 20;
+}
+
+.audio-bar.hidden {
+  display: none;
+}
+
+.audio-info {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  min-width: 140px;
+}
+
+#quran-audio {
+  max-width: 450px;
+  width: 100%;
+  height: 36px;
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
 }
 
 .footer {

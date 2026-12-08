@@ -18,11 +18,11 @@
     <div class="controls">
       <select id="surah-select" aria-label="Select Surah"></select>
       <select id="reciter-select" aria-label="Select Reciter">
-        <option value="Alafasy_128kbps">Mishary Rashid Alafasy</option>
-        <option value="Abdul_Basit_Murattal_192kbps">AbdulBaset AbdulSamad</option>
-        <option value="Abdurrahmaan_As-Sudais_192kbps">Abdur-Rahman as-Sudais</option>
-        <option value="Abu_Bakr_Ash-Shaatree_128kbps">Abu Bakr al-Shatri</option>
-        <option value="Hani_Rifai_192kbps">Hani ar-Rifai</option>
+        <option value="7">Mishary Rashid Alafasy</option>
+        <option value="2">AbdulBaset AbdulSamad</option>
+        <option value="3">Abdur-Rahman as-Sudais</option>
+        <option value="4">Abu Bakr al-Shatri</option>
+        <option value="5">Hani ar-Rifai</option>
       </select>
       <select id="tafsir-select" aria-label="Select Tafsir">
         <option value="169">Ibn Kathir (English - Abridged)</option>
@@ -50,12 +50,12 @@
     <div class="audio-info">
       <span id="now-playing-label">Ready to play</span>
     </div>
-    <audio id="quran-audio" controls></audio>
+    <audio id="quran-audio" controls preload="auto"></audio>
     <button id="close-audio-btn" class="icon-btn" aria-label="Close player">✕</button>
   </div>
 
   <footer class="footer">
-    <p>Powered by the <a href="https://quran.com" target="_blank" rel="noopener">Quran.com API</a> • Built for LaunchGood BuildGood</p>
+    <p>Powered by the <a href="https://quran.com/devs" target="_blank" rel="noopener">Quran.com API</a> • Built for LaunchGood BuildGood</p>
   </footer>
 
   <script src="app.js"></script>

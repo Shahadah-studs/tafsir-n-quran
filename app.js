@@ -1,29 +1,14 @@
 const API_BASE = 'https://quran.com';
-const AUDIO_CDN = 'https://everyayah.com';
 const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
 
 const surahSelect = document.getElementById('surah-select');
-const reciterSelect = document.getElementById('reciter-select');
 const tafsirSelect = document.getElementById('tafsir-select');
 const surahTitle = document.getElementById('surah-title');
 const surahMeta = document.getElementById('surah-meta');
-const playSurahBtn = document.getElementById('play-surah-btn');
 const versesContainer = document.getElementById('verses-container');
 const loadingEl = document.getElementById('loading');
 
-const audioBar = document.getElementById('audio-player-bar');
-const audioPlayer = document.getElementById('quran-audio');
-const nowPlayingLabel = document.getElementById('now-playing-label');
-const closeAudioBtn = document.getElementById('close-audio-btn');
-
 let chaptersCache = [];
-let currentVerses = [];
-let currentIndex = -1;
-let isAutoAdvancing = false;
-
-function pad3(num) {
-  return String(num).padStart(3, '0');
-}
 
 async function init() {
   try {
@@ -48,7 +33,6 @@ async function init() {
 async function loadSurah(chapterId) {
   loadingEl.style.display = 'block';
   versesContainer.innerHTML = '';
-  stopAudio();
 
   const chapter = chaptersCache.find((c) => c.id === Number(chapterId));
   if (chapter) {
@@ -61,25 +45,8 @@ async function loadSurah(chapterId) {
     const res = await fetch(url);
     const data = await res.json();
 
-    const reciterFolder = reciterSelect.value;
-    const surahPadded = pad3(chapterId);
-
-    currentVerses = data.verses.map((v) => {
-      const ayahNum = v.verse_key.split(':')[1];
-      const ayahPadded = pad3(ayahNum);
-      return {
-        verseKey: v.verse_key,
-        textUthmani: v.text_uthmani,
-        translation:
-          v.translations && v.translations[0]
-            ? v.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
-            : '',
-        audioUrl: `${AUDIO_CDN}/${reciterFolder}/${surahPadded}${ayahPadded}.mp3`
-      };
-    });
-
     loadingEl.style.display = 'none';
-    renderVerses(currentVerses);
+    renderVerses(data.verses);
   } catch (err) {
     loadingEl.textContent = 'Error loading verses from Quran.com API.';
     console.error(err);
@@ -88,84 +55,30 @@ async function loadSurah(chapterId) {
 
 function renderVerses(verses) {
   versesContainer.innerHTML = verses
-    .map(
-      (verse, idx) => `
-      <article class="verse-card" id="verse-${verse.verseKey}">
-        <div class="verse-top">
-          <span class="verse-badge">${verse.verseKey}</span>
-          <div class="verse-actions">
-            <button class="action-btn play-btn" data-index="${idx}">▶ Listen</button>
-            <button class="action-btn tafsir-btn" data-verse="${verse.verseKey}">Read Tafsir</button>
-          </div>
-        </div>
-        <p class="arabic-text">${verse.textUthmani}</p>
-        <p class="translation-text">${verse.translation}</p>
-        <div class="tafsir-box hidden" id="tafsir-${verse.verseKey}"></div>
-      </article>
-    `
-    )
-    .join('');
+    .map((verse) => {
+      const translation =
+        verse.translations && verse.translations[0]
+          ? verse.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
+          : '';
 
-  document.querySelectorAll('.play-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      isAutoAdvancing = false;
-      playVerseAtIndex(Number(btn.dataset.index));
-    });
-  });
+      return `
+        <article class="verse-card" id="verse-${verse.verse_key}">
+          <div class="verse-top">
+            <span class="verse-badge">${verse.verse_key}</span>
+            <button class="tafsir-btn" data-verse="${verse.verse_key}">Read Tafsir</button>
+          </div>
+          <p class="arabic-text">${verse.text_uthmani}</p>
+          <p class="translation-text">${translation}</p>
+          <div class="tafsir-box hidden" id="tafsir-${verse.verse_key}"></div>
+        </article>
+      `;
+    })
+    .join('');
 
   document.querySelectorAll('.tafsir-btn').forEach((btn) => {
     btn.addEventListener('click', () => toggleTafsir(btn.dataset.verse, btn));
   });
 }
-
-function playVerseAtIndex(index) {
-  if (index < 0 || index >= currentVerses.length) {
-    stopAudio();
-    return;
-  }
-
-  currentIndex = index;
-  const verse = currentVerses[index];
-
-  document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
-  const activeCard = document.getElementById(`verse-${verse.verseKey}`);
-  if (activeCard) {
-    activeCard.classList.add('playing');
-    activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  audioPlayer.src = verse.audioUrl;
-  audioBar.classList.remove('hidden');
-  nowPlayingLabel.textContent = `Playing Ayah ${verse.verseKey}`;
-  audioPlayer.play();
-}
-
-function stopAudio() {
-  audioPlayer.pause();
-  audioPlayer.src = '';
-  audioBar.classList.add('hidden');
-  currentIndex = -1;
-  isAutoAdvancing = false;
-  document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
-}
-
-audioPlayer.addEventListener('ended', () => {
-  if (isAutoAdvancing && currentIndex + 1 < currentVerses.length) {
-    playVerseAtIndex(currentIndex + 1);
-  } else {
-    document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
-    nowPlayingLabel.textContent = 'Finished';
-  }
-});
-
-playSurahBtn.addEventListener('click', () => {
-  if (currentVerses.length > 0) {
-    isAutoAdvancing = true;
-    playVerseAtIndex(0);
-  }
-});
-
-closeAudioBtn.addEventListener('click', stopAudio);
 
 async function toggleTafsir(verseKey, button) {
   const box = document.getElementById(`tafsir-${verseKey}`);
@@ -196,7 +109,6 @@ async function toggleTafsir(verseKey, button) {
 }
 
 surahSelect.addEventListener('change', (e) => loadSurah(e.target.value));
-reciterSelect.addEventListener('change', () => loadSurah(surahSelect.value));
 tafsirSelect.addEventListener('change', () => {
   document.querySelectorAll('.tafsir-box:not(.hidden)').forEach((box) => {
     const verseKey = box.id.replace('tafsir-', '');

@@ -1,5 +1,16 @@
-const QURAN_API = 'https://alquran.cloud';
+// 100% Static CDN Data — No API servers, no keys, never rate-limited
+const QURAN_CDN = 'https://jsdelivr.net';
 const TAFSIR_CDN = 'https://jsdelivr.net';
+const AUDIO_CDN = 'https://everyayah.com';
+
+// Map reciter values from index.html to EveryAyah folder names
+const RECITER_MAP = {
+  'ar.alafasy': 'Alafasy_128kbps',
+  'ar.abdulbasitmurattal': 'Abdul_Basit_Murattal_192kbps',
+  'ar.abdurrahmaansudais': 'Abdurrahmaan_As-Sudais_192kbps',
+  'ar.shaatree': 'Abu_Bakr_Ash-Shaatree_128kbps',
+  'ar.hanirifai': 'Hani_Rifai_192kbps'
+};
 
 const surahSelect = document.getElementById('surah-select');
 const reciterSelect = document.getElementById('reciter-select');
@@ -22,23 +33,29 @@ let isAutoAdvancing = false;
 
 async function init() {
   try {
-    const res = await fetch(`${QURAN_API}/surah`);
+    const res = await fetch(`${QURAN_CDN}/chapters/en/index.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    chaptersCache = json.data;
+    chaptersCache = await res.json();
 
     surahSelect.innerHTML = chaptersCache
       .map(
         (ch) =>
-          `<option value="${ch.number}">${ch.number}. ${ch.englishName} (${ch.name})</option>`
+          `<option value="${ch.id}">${ch.id}. ${ch.transliteration} (${ch.name})</option>`
       )
       .join('');
 
     await loadSurah(1);
   } catch (err) {
-    loadingEl.textContent = `Failed to load Surah list (${err.message}). Please check your connection and refresh.`;
+    loadingEl.innerHTML = `
+      <strong>Could not load Quran data (${err.message}).</strong><br>
+      Make sure you are viewing this site on <b>https://github.io</b> (not double-clicking index.html locally) and check your internet connection.
+    `;
     console.error(err);
   }
+}
+
+function pad3(num) {
+  return String(num).padStart(3, '0');
 }
 
 async function loadSurah(chapterNumber) {
@@ -46,30 +63,28 @@ async function loadSurah(chapterNumber) {
   versesContainer.innerHTML = '';
   stopAudio();
 
-  const chapter = chaptersCache.find((c) => c.number === Number(chapterNumber));
-  if (chapter) {
-    surahTitle.textContent = `${chapter.englishName} — ${chapter.name}`;
-    surahMeta.textContent = `${chapter.englishNameTranslation} • ${chapter.numberOfAyahs} Verses • Revelation: ${chapter.revelationType}`;
-  }
-
   try {
-    const reciterId = reciterSelect.value;
-    // Fetch Arabic Uthmani text, English Clear Quran translation, and verse-by-verse audio in one call
-    const url = `${QURAN_API}/surah/${chapterNumber}/editions/quran-uthmani,en.clearquran,${reciterId}`;
-    const res = await fetch(url);
+    const res = await fetch(`${QURAN_CDN}/chapters/en/${chapterNumber}.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
+    const data = await res.json();
 
-    const [arabicEdition, translationEdition, audioEdition] = json.data;
+    surahTitle.textContent = `${data.transliteration} — ${data.name}`;
+    surahMeta.textContent = `${data.translation} • ${data.total_verses} Verses • Revelation: ${data.type}`;
 
-    currentVerses = arabicEdition.ayahs.map((ayah, i) => ({
-      chapter: chapterNumber,
-      numberInSurah: ayah.numberInSurah,
-      verseKey: `${chapterNumber}:${ayah.numberInSurah}`,
-      arabic: ayah.text,
-      translation: translationEdition.ayahs[i]?.text || '',
-      audioUrl: audioEdition.ayahs[i]?.audio || ''
-    }));
+    const reciterFolder = RECITER_MAP[reciterSelect.value] || 'Alafasy_128kbps';
+    const surahPadded = pad3(chapterNumber);
+
+    currentVerses = data.verses.map((v) => {
+      const ayahPadded = pad3(v.id);
+      return {
+        chapter: chapterNumber,
+        numberInSurah: v.id,
+        verseKey: `${chapterNumber}:${v.id}`,
+        arabic: v.text,
+        translation: v.translation,
+        audioUrl: `${AUDIO_CDN}/${reciterFolder}/${surahPadded}${ayahPadded}.mp3`
+      };
+    });
 
     loadingEl.style.display = 'none';
     renderVerses(currentVerses);
@@ -121,11 +136,6 @@ function playVerseAtIndex(index) {
 
   currentIndex = index;
   const verse = currentVerses[index];
-
-  if (!verse.audioUrl) {
-    nowPlayingLabel.textContent = `Audio unavailable for ${verse.verseKey}`;
-    return;
-  }
 
   document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
   const activeCard = document.getElementById(`verse-${verse.verseKey}`);

@@ -1,6 +1,5 @@
-const API_BASE = 'https://quran.com';
-const AUDIO_CDN = 'https://quran.foundation';
-const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
+const QURAN_API = 'https://alquran.cloud';
+const TAFSIR_CDN = 'https://jsdelivr.net';
 
 const surahSelect = document.getElementById('surah-select');
 const reciterSelect = document.getElementById('reciter-select');
@@ -23,46 +22,59 @@ let isAutoAdvancing = false;
 
 async function init() {
   try {
-    const res = await fetch(`${API_BASE}/chapters?language=en`);
-    const data = await res.json();
-    chaptersCache = data.chapters;
+    const res = await fetch(`${QURAN_API}/surah`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    chaptersCache = json.data;
 
     surahSelect.innerHTML = chaptersCache
       .map(
         (ch) =>
-          `<option value="${ch.id}">${ch.id}. ${ch.name_simple} (${ch.name_arabic})</option>`
+          `<option value="${ch.number}">${ch.number}. ${ch.englishName} (${ch.name})</option>`
       )
       .join('');
 
     await loadSurah(1);
   } catch (err) {
-    loadingEl.textContent = 'Failed to load Surah list. Please refresh the page.';
+    loadingEl.textContent = `Failed to load Surah list (${err.message}). Please check your connection and refresh.`;
     console.error(err);
   }
 }
 
-async function loadSurah(chapterId) {
+async function loadSurah(chapterNumber) {
   loadingEl.style.display = 'block';
   versesContainer.innerHTML = '';
   stopAudio();
 
-  const chapter = chaptersCache.find((c) => c.id === Number(chapterId));
+  const chapter = chaptersCache.find((c) => c.number === Number(chapterNumber));
   if (chapter) {
-    surahTitle.textContent = `${chapter.name_simple} — ${chapter.name_arabic}`;
-    surahMeta.textContent = `${chapter.translated_name.name} • ${chapter.verses_count} Verses • Revelation: ${chapter.revelation_place}`;
+    surahTitle.textContent = `${chapter.englishName} — ${chapter.name}`;
+    surahMeta.textContent = `${chapter.englishNameTranslation} • ${chapter.numberOfAyahs} Verses • Revelation: ${chapter.revelationType}`;
   }
 
   try {
     const reciterId = reciterSelect.value;
-    const url = `${API_BASE}/verses/by_chapter/${chapterId}?language=en&words=false&translations=${TRANSLATION_ID}&audio=${reciterId}&fields=text_uthmani&per_page=300`;
+    // Fetch Arabic Uthmani text, English Clear Quran translation, and verse-by-verse audio in one call
+    const url = `${QURAN_API}/surah/${chapterNumber}/editions/quran-uthmani,en.clearquran,${reciterId}`;
     const res = await fetch(url);
-    const data = await res.json();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
 
-    currentVerses = data.verses;
+    const [arabicEdition, translationEdition, audioEdition] = json.data;
+
+    currentVerses = arabicEdition.ayahs.map((ayah, i) => ({
+      chapter: chapterNumber,
+      numberInSurah: ayah.numberInSurah,
+      verseKey: `${chapterNumber}:${ayah.numberInSurah}`,
+      arabic: ayah.text,
+      translation: translationEdition.ayahs[i]?.text || '',
+      audioUrl: audioEdition.ayahs[i]?.audio || ''
+    }));
+
     loadingEl.style.display = 'none';
     renderVerses(currentVerses);
   } catch (err) {
-    loadingEl.textContent = 'Error loading verses from Quran.com API.';
+    loadingEl.textContent = `Error loading Surah verses (${err.message}).`;
     console.error(err);
   }
 }
@@ -70,23 +82,18 @@ async function loadSurah(chapterId) {
 function renderVerses(verses) {
   versesContainer.innerHTML = verses
     .map((verse, idx) => {
-      const translation =
-        verse.translations && verse.translations[0]
-          ? verse.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
-          : '';
-
       return `
-        <article class="verse-card" id="verse-${verse.verse_key}">
+        <article class="verse-card" id="verse-${verse.verseKey}">
           <div class="verse-top">
-            <span class="verse-badge">${verse.verse_key}</span>
+            <span class="verse-badge">${verse.verseKey}</span>
             <div class="verse-actions">
               <button class="action-btn play-btn" data-index="${idx}">▶ Listen</button>
-              <button class="action-btn tafsir-btn" data-verse="${verse.verse_key}">Read Tafsir</button>
+              <button class="action-btn tafsir-btn" data-chapter="${verse.chapter}" data-ayah="${verse.numberInSurah}" data-verse="${verse.verseKey}">Read Tafsir</button>
             </div>
           </div>
-          <p class="arabic-text">${verse.text_uthmani}</p>
-          <p class="translation-text">${translation}</p>
-          <div class="tafsir-box hidden" id="tafsir-${verse.verse_key}"></div>
+          <p class="arabic-text">${verse.arabic}</p>
+          <p class="translation-text">${verse.translation}</p>
+          <div class="tafsir-box hidden" id="tafsir-${verse.verseKey}"></div>
         </article>
       `;
     })
@@ -100,7 +107,9 @@ function renderVerses(verses) {
   });
 
   document.querySelectorAll('.tafsir-btn').forEach((btn) => {
-    btn.addEventListener('click', () => toggleTafsir(btn.dataset.verse, btn));
+    btn.addEventListener('click', () =>
+      toggleTafsir(btn.dataset.chapter, btn.dataset.ayah, btn.dataset.verse, btn)
+    );
   });
 }
 
@@ -112,24 +121,22 @@ function playVerseAtIndex(index) {
 
   currentIndex = index;
   const verse = currentVerses[index];
-  const audioUrl = verse.audio?.url;
 
-  if (!audioUrl) {
-    nowPlayingLabel.textContent = `Audio unavailable for ${verse.verse_key}`;
+  if (!verse.audioUrl) {
+    nowPlayingLabel.textContent = `Audio unavailable for ${verse.verseKey}`;
     return;
   }
 
   document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
-  const activeCard = document.getElementById(`verse-${verse.verse_key}`);
+  const activeCard = document.getElementById(`verse-${verse.verseKey}`);
   if (activeCard) {
     activeCard.classList.add('playing');
     activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  const fullUrl = audioUrl.startsWith('http') ? audioUrl : `${AUDIO_CDN}${audioUrl}`;
-  audioPlayer.src = fullUrl;
+  audioPlayer.src = verse.audioUrl;
   audioBar.classList.remove('hidden');
-  nowPlayingLabel.textContent = `Playing Ayah ${verse.verse_key}`;
+  nowPlayingLabel.textContent = `Playing Ayah ${verse.verseKey}`;
   audioPlayer.play();
 }
 
@@ -160,9 +167,9 @@ playSurahBtn.addEventListener('click', () => {
 
 closeAudioBtn.addEventListener('click', stopAudio);
 
-async function toggleTafsir(verseKey, button) {
+async function toggleTafsir(chapter, ayah, verseKey, button) {
   const box = document.getElementById(`tafsir-${verseKey}`);
-  const tafsirId = tafsirSelect.value;
+  const tafsirSlug = tafsirSelect.value;
 
   if (!box.classList.contains('hidden')) {
     box.classList.add('hidden');
@@ -175,15 +182,16 @@ async function toggleTafsir(verseKey, button) {
   box.innerHTML = '<em>Loading Tafsir...</em>';
 
   try {
-    const res = await fetch(`${API_BASE}/tafsirs/${tafsirId}/by_ayah/${verseKey}`);
+    const res = await fetch(`${TAFSIR_CDN}/${tafsirSlug}/${chapter}/${ayah}.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const tafsirText = data.tafsir?.text || 'No tafsir available for this verse.';
-    const isArabic = ['14', '16'].includes(tafsirId);
+    const tafsirText = data.text || 'No tafsir available for this verse.';
+    const isArabic = tafsirSlug.startsWith('ar-');
 
     box.setAttribute('dir', isArabic ? 'rtl' : 'ltr');
-    box.innerHTML = tafsirText;
+    box.innerHTML = tafsirText.replace(/\n/g, '<br><br>');
   } catch (err) {
-    box.innerHTML = '<em>Unable to fetch tafsir right now.</em>';
+    box.innerHTML = '<em>Tafsir unavailable for this specific verse.</em>';
     console.error(err);
   }
 }
@@ -195,7 +203,7 @@ tafsirSelect.addEventListener('change', () => {
     const verseKey = box.id.replace('tafsir-', '');
     const btn = document.querySelector(`.tafsir-btn[data-verse="${verseKey}"]`);
     box.classList.add('hidden');
-    toggleTafsir(verseKey, btn);
+    toggleTafsir(btn.dataset.chapter, btn.dataset.ayah, verseKey, btn);
   });
 });
 

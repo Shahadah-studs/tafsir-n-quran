@@ -1,5 +1,7 @@
 const API_BASE = 'https://api.quran.com/api/v4';
+const AUDIO_BASE = 'https://api.quran.com/api/v4';
 const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
+const RECITER_ID = 7; // Mishary Rashid Alafasy
 
 const surahSelect = document.getElementById('surah-select');
 const tafsirSelect = document.getElementById('tafsir-select');
@@ -9,6 +11,8 @@ const versesContainer = document.getElementById('verses-container');
 const loadingEl = document.getElementById('loading');
 
 let chaptersCache = [];
+const currentAudio = new Audio();
+let activePlayBtn = null;
 
 async function init() {
   try {
@@ -33,6 +37,7 @@ async function init() {
 async function loadSurah(chapterId) {
   loadingEl.style.display = 'block';
   versesContainer.innerHTML = '';
+  stopAudio();
 
   const chapter = chaptersCache.find((c) => c.id === Number(chapterId));
   if (chapter) {
@@ -41,7 +46,7 @@ async function loadSurah(chapterId) {
   }
 
   try {
-    const url = `${API_BASE}/verses/by_chapter/${chapterId}?language=en&words=false&translations=${TRANSLATION_ID}&fields=text_uthmani&per_page=300`;
+    const url = `${API_BASE}/verses/by_chapter/${chapterId}?language=en&words=false&translations=${TRANSLATION_ID}&audio=${RECITER_ID}&fields=text_uthmani&per_page=300`;
     const res = await fetch(url);
     const data = await res.json();
 
@@ -60,12 +65,16 @@ function renderVerses(verses) {
         verse.translations && verse.translations[0]
           ? verse.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
           : '';
+      const audioPath = verse.audio?.url || '';
 
       return `
         <article class="verse-card" id="verse-${verse.verse_key}">
           <div class="verse-top">
             <span class="verse-badge">${verse.verse_key}</span>
-            <button class="tafsir-btn" data-verse="${verse.verse_key}">Read Tafsir</button>
+            <div style="display:flex; gap:0.5rem;">
+              ${audioPath ? `<button class="tafsir-btn play-btn" data-audio="${audioPath}">▶ Listen</button>` : ''}
+              <button class="tafsir-btn" data-verse="${verse.verse_key}">Read Tafsir</button>
+            </div>
           </div>
           <p class="arabic-text">${verse.text_uthmani}</p>
           <p class="translation-text">${translation}</p>
@@ -75,10 +84,39 @@ function renderVerses(verses) {
     })
     .join('');
 
-  document.querySelectorAll('.tafsir-btn').forEach((btn) => {
+  document.querySelectorAll('.play-btn').forEach((btn) => {
+    btn.addEventListener('click', () => toggleAudio(btn.dataset.audio, btn));
+  });
+
+  document.querySelectorAll('.tafsir-btn[data-verse]').forEach((btn) => {
     btn.addEventListener('click', () => toggleTafsir(btn.dataset.verse, btn));
   });
 }
+
+function toggleAudio(audioPath, button) {
+  const fullUrl = audioPath.startsWith('http') ? audioPath : `${AUDIO_BASE}${audioPath}`;
+
+  if (activePlayBtn === button && !currentAudio.paused) {
+    stopAudio();
+    return;
+  }
+
+  stopAudio();
+  activePlayBtn = button;
+  button.textContent = '⏸ Pause';
+  currentAudio.src = fullUrl;
+  currentAudio.play();
+}
+
+function stopAudio() {
+  currentAudio.pause();
+  if (activePlayBtn) {
+    activePlayBtn.textContent = '▶ Listen';
+    activePlayBtn = null;
+  }
+}
+
+currentAudio.addEventListener('ended', stopAudio);
 
 async function toggleTafsir(verseKey, button) {
   const box = document.getElementById(`tafsir-${verseKey}`);

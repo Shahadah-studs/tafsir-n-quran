@@ -1,5 +1,9 @@
 const API_BASE = 'https://api.quran.com/api/v4';
-const AUDIO_CDN = 'https://everyayah.com';
+
+const AUDIO_MIRRORS = [
+  'https://qurancdn.com',
+  'https://api.quran.com/api/v4'
+];
 const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
 
 const surahSelect = document.getElementById('surah-select');
@@ -20,10 +24,7 @@ let chaptersCache = [];
 let currentVerses = [];
 let currentIndex = -1;
 let isAutoAdvancing = false;
-
-function pad3(num) {
-  return String(num).padStart(3, '0');
-}
+let mirrorIndex = 0;
 
 async function init() {
   try {
@@ -57,26 +58,29 @@ async function loadSurah(chapterId) {
   }
 
   try {
-    const url = `${API_BASE}/verses/by_chapter/${chapterId}?language=en&words=false&translations=${TRANSLATION_ID}&fields=text_uthmani&per_page=300`;
-    const res = await fetch(url);
-    const data = await res.json();
+    const reciterId = reciterSelect.value;
+    const [versesRes, audioRes] = await Promise.all([
+      fetch(`${API_BASE}/verses/by_chapter/${chapterId}?language=en&words=false&translations=${TRANSLATION_ID}&fields=text_uthmani&per_page=300`),
+      fetch(`${API_BASE}/recitations/${reciterId}/by_chapter/${chapterId}?per_page=300`)
+    ]);
 
-    const reciterFolder = reciterSelect.value;
-    const surahPadded = pad3(chapterId);
+    const versesData = await versesRes.json();
+    const audioData = await audioRes.json();
 
-    currentVerses = data.verses.map((v) => {
-      const ayahNum = v.verse_key.split(':')[1];
-      const ayahPadded = pad3(ayahNum);
-      return {
-        verseKey: v.verse_key,
-        textUthmani: v.text_uthmani,
-        translation:
-          v.translations && v.translations[0]
-            ? v.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
-            : '',
-        audioUrl: `${AUDIO_CDN}/${reciterFolder}/${surahPadded}${ayahPadded}.mp3`
-      };
+    const audioMap = {};
+    (audioData.audio_files || []).forEach((file) => {
+      audioMap[file.verse_key] = file.url;
     });
+
+    currentVerses = versesData.verses.map((v) => ({
+      verseKey: v.verse_key,
+      textUthmani: v.text_uthmani,
+      translation:
+        v.translations && v.translations[0]
+          ? v.translations[0].text.replace(/<sup[^>]*>.*?<\/sup>/g, '')
+          : '',
+      audioPath: audioMap[v.verse_key] || ''
+    }));
 
     loadingEl.style.display = 'none';
     renderVerses(currentVerses);
@@ -125,7 +129,13 @@ function playVerseAtIndex(index) {
   }
 
   currentIndex = index;
+  mirrorIndex = 0;
   const verse = currentVerses[index];
+
+  if (!verse.audioPath) {
+    nowPlayingLabel.textContent = `No audio for ${verse.verseKey}`;
+    return;
+  }
 
   document.querySelectorAll('.verse-card').forEach((card) => card.classList.remove('playing'));
   const activeCard = document.getElementById(`verse-${verse.verseKey}`);
@@ -134,18 +144,43 @@ function playVerseAtIndex(index) {
     activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  audioPlayer.src = verse.audioUrl;
   audioBar.classList.remove('hidden');
-  nowPlayingLabel.textContent = `Playing Ayah ${verse.verseKey}`;
-  audioPlayer.play().catch((err) => {
-    nowPlayingLabel.textContent = `Click ▶ on bar for ${verse.verseKey}`;
-    console.error(err);
-  });
+  nowPlayingLabel.textContent = `Loading Ayah ${verse.verseKey}...`;
+  loadAudioFromMirror(verse);
 }
+
+function loadAudioFromMirror(verse) {
+  const path = verse.audioPath;
+  const fullUrl = path.startsWith('http')
+    ? path
+    : `${AUDIO_MIRRORS[mirrorIndex]}${path.replace(/^\/+/, '')}`;
+
+  audioPlayer.src = fullUrl;
+  audioPlayer.load();
+  audioPlayer
+    .play()
+    .then(() => {
+      nowPlayingLabel.textContent = `Playing Ayah ${verse.verseKey}`;
+    })
+    .catch((err) => {
+      nowPlayingLabel.textContent = `Press ▶ on bar (${verse.verseKey})`;
+      console.error(err);
+    });
+}
+
+// Bascule automatiquement sur le miroir suivant si le premier échoue
+audioPlayer.addEventListener('error', () => {
+  if (currentIndex >= 0 && mirrorIndex + 1 < AUDIO_MIRRORS.length) {
+    mirrorIndex++;
+    loadAudioFromMirror(currentVerses[currentIndex]);
+  } else if (currentIndex >= 0) {
+    nowPlayingLabel.textContent = `Audio blocked by browser/network`;
+  }
+});
 
 function stopAudio() {
   audioPlayer.pause();
-  audioPlayer.src = '';
+  audioPlayer.removeAttribute('src');
   audioBar.classList.add('hidden');
   currentIndex = -1;
   isAutoAdvancing = false;

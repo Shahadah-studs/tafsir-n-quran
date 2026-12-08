@@ -2,7 +2,7 @@ const API_BASE = 'https://api.quran.com/api/v4';
 
 const AUDIO_MIRRORS = [
   'https://qurancdn.com',
-  'https://api.quran.com/api/v4'
+  'https://quran.com'
 ];
 const TRANSLATION_ID = 131; // Dr. Mustafa Khattab, The Clear Quran
 

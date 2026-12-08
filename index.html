@@ -18,17 +18,17 @@
     <div class="controls">
       <select id="surah-select" aria-label="Select Surah"></select>
       <select id="reciter-select" aria-label="Select Reciter">
-        <option value="ar.alafasy">Mishary Rashid Alafasy</option>
-        <option value="ar.abdulbasitmurattal">AbdulBaset AbdulSamad</option>
-        <option value="ar.abdurrahmaansudais">Abdur-Rahman as-Sudais</option>
-        <option value="ar.shaatree">Abu Bakr al-Shatri</option>
-        <option value="ar.hanirifai">Hani ar-Rifai</option>
+        <option value="Alafasy_128kbps">Mishary Rashid Alafasy</option>
+        <option value="Abdul_Basit_Murattal_192kbps">AbdulBaset AbdulSamad</option>
+        <option value="Abdurrahmaan_As-Sudais_192kbps">Abdur-Rahman as-Sudais</option>
+        <option value="Abu_Bakr_Ash-Shaatree_128kbps">Abu Bakr al-Shatri</option>
+        <option value="Hani_Rifai_192kbps">Hani ar-Rifai</option>
       </select>
       <select id="tafsir-select" aria-label="Select Tafsir">
-        <option value="en-tafisr-ibn-kathir">Ibn Kathir (English - Abridged)</option>
-        <option value="en-tafsir-maarif-ul-quran">Ma'arif al-Qur'an (English)</option>
-        <option value="ar-tafsir-muyassar">Tafsir al-Muyassar (Arabic)</option>
-        <option value="ar-tafsir-ibn-kathir">Tafsir Ibn Kathir (Arabic)</option>
+        <option value="169">Ibn Kathir (English - Abridged)</option>
+        <option value="168">Ma'arif al-Qur'an (English)</option>
+        <option value="16">Tafsir al-Muyassar (Arabic)</option>
+        <option value="14">Tafsir Ibn Kathir (Arabic)</option>
       </select>
     </div>
   </header>
@@ -42,7 +42,7 @@
       </div>
     </section>
 
-    <div id="loading" class="status">Fetching Mushaf text, audio, and tafsir...</div>
+    <div id="loading" class="status">Fetching Mushaf text, audio, and tafsir from Quran.com...</div>
     <div id="verses-container" class="verses-list"></div>
   </main>
 
@@ -55,7 +55,7 @@
   </div>
 
   <footer class="footer">
-    <p>Built for LaunchGood BuildGood • Open Quranic Data & Audio</p>
+    <p>Powered by the <a href="https://quran.com" target="_blank" rel="noopener">Quran.com Public API</a> • Built for LaunchGood BuildGood</p>
   </footer>
 
   <script src="app.js"></script>
